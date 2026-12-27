@@ -41,32 +41,67 @@ events or webhook delivery must adjust before upgrading.
 
 ## Quick start
 
-Use a private Linux host with Docker Compose. Choose three distinct passwords in
-.env and a random PREVIEW_TOKEN. A blank token disables both preview routes.
-Set PROXMOX_HOST to your parsed hostname. Keep secrets outside source control.
+You need a private Linux host with Docker Compose, 8 GB of memory and 64 GB of disk.
+[Proxmox LXC deployment](docs/runbooks/proxmox-lxc-deployment.md) builds one.
+
+1. Create the settings file. This fills in five random secrets:
+
+   ```bash
+   (umask 077 && cp .env.example .env)
+   for name in ELASTICSEARCH_PASSWORD ELASTIC_PASSWORD KIBANA_SYSTEM_PASSWORD LOGSTASH_PASSWORD PREVIEW_TOKEN; do
+     sed -i "s/^$name=$/$name=$(openssl rand -hex 24)/" .env
+   done
+   ```
+
+   Then set `PROXMOX_HOST` to the name of your Proxmox node (what `hostname` prints there).
+
+2. Start everything:
+
+   ```bash
+   docker compose up -d --build
+   docker compose logs setup
+   ```
+
+   The last line of the setup log is `setup: done`. That step sets the passwords, gives
+   each service its own account with only the rights it needs, and creates the two
+   output indices.
+
+3. [Forward your Proxmox logs](docs/runbooks/proxmox-log-forwarding.md) to port 5140.
+
+4. Check the observer:
+
+   ```bash
+   curl -sS http://localhost:8000/health
+   ```
+
+   Before the first log arrives it answers `"worker":"waiting for the first Proxmox log"`.
+   About 15 seconds after it, `"ok":true`.
+
+5. Open Kibana. It only listens on the host itself, so use an SSH tunnel from your
+   computer and open http://localhost:5601. Sign in as `elastic` with `ELASTIC_PASSWORD`.
+
+   ```bash
+   ssh -L 5601:localhost:5601 <user>@<HOMESOC_IP>
+   ```
+
+To try the rules without real logs, send the sample file to the preview route:
 
 ```bash
-cp .env.example .env
-# Fill in .env before continuing
-docker compose up -d elasticsearch
-# For a new cluster set kibana_system to match KIBANA_SYSTEM_PASSWORD
-docker exec -it homesoc-elasticsearch bin/elasticsearch-reset-password -u kibana_system -i
-docker compose up -d kibana logstash
-```
-
-Complete [observer setup](docs/runbooks/observer.md) before starting the API.
-Provision the two output indices and dedicated runtime account. Forward Proxmox
-logs to port 5140. The first poll skips existing history.
-
-```bash
-docker compose up -d --build homesoc-api
-curl -fsS http://localhost:8000/health
-# Export PREVIEW_TOKEN in this shell for the following example
 curl -fsS http://localhost:8000/replay \
-  -H "Authorization: Bearer $PREVIEW_TOKEN" \
+  -H "Authorization: Bearer $(sed -n 's/^PREVIEW_TOKEN=//p' .env)" \
   -H "Content-Type: application/json" \
   --data @samples/sanitized-logs/sample-syslog.json
 ```
+
+### Updating from an earlier version
+
+Add `LOGSTASH_PASSWORD` to `.env` before you start the new version. Stored logs, alerts
+and checkpoints stay. Three things change:
+
+- The passwords in `.env` are applied at every start, also to `kibana_system` and `homesoc_runtime`
+- Elasticsearch, Kibana and the API only listen on the host itself. Set `KIBANA_BIND=0.0.0.0`
+  to keep Kibana open to your network
+- Logstash uses its own account, which can only add logs
 
 ## Offline practice
 
@@ -98,12 +133,17 @@ builds the API container on every pull request and every push to `main`.
 - Private RFC1918 IPs are masked as `x.x.x.x` during normalization
 - `.env` is excluded from Git and the Docker build context
 - The API container runs as a non-root user
+- Each service has its own Elasticsearch account. Logstash can add logs, but not read,
+  change or delete them. The administrator account is only for you and the setup step
+- Only port 5140 is open to the network. Syslog has no password and no encryption, so
+  limit that port to your log sources with a firewall
 - Preview requests and offline training do not write to Elasticsearch
 
 ## Documentation
 
 - `docs/architecture/homelab-inventory.md`
 - `docs/architecture/mvp-architecture.md`
+- `docs/runbooks/observer.md`
 - `docs/runbooks/source-onboarding-checklist.md`
 - `docs/runbooks/opnsense-syslog-setup.md`
 - `docs/runbooks/proxmox-log-forwarding.md`

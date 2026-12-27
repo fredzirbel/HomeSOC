@@ -51,7 +51,7 @@ DEFAULT_RULES: list[DetectionRule] = [
         rule_id="HS-002",
         rule_name="Proxmox Root Authentication Failure",
         severity="high",
-        attack_technique="T1078",
+        attack_technique="T1110",
         recommendation="Validate root account access policy and review failed auth source.",
     ),
     DetectionRule(

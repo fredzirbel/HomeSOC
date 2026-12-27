@@ -107,22 +107,23 @@ class Worker:
                     worker=self.error or ("running" if ok else "stale"))
 
     def poll(self, db: sqlite3.Connection, client: Elasticsearch, stop: Event) -> int:
-        settings = client.indices.get_settings(index="proxmox-*", name="index.number_of_shards,index.uuid",
-                                               allow_no_indices=False)
+        settings = client.indices.get_settings(index="proxmox-*", name="index.number_of_shards,index.uuid")
         indices = {}
         for name, value in settings.items():
             info = value["settings"]["index"]
             if info["number_of_shards"] != "1":
                 raise RuntimeError("unsupported shard count")
             indices[name] = info["uuid"]
-        if not indices:
-            raise RuntimeError("missing input")
         if not db.execute("SELECT 1 FROM totals").fetchone():
             with db:
                 for name, uid in indices.items():
                     head = page(client, name)
                     db.execute("INSERT INTO cursors VALUES (?,?)", (uid, head[0]["_seq_no"] if head else -1))
                 db.execute("INSERT INTO totals VALUES (1,0,0,0,0,NULL)")
+        if not indices:
+            # Enrolled before the first log, so that no log counts as old history
+            self.error = "waiting for the first Proxmox log"
+            return 15
         busy = False
         for name, uid in sorted(indices.items(), reverse=True):
             cursor = db.execute("SELECT seq FROM cursors WHERE uuid=?", (uid,)).fetchone()
