@@ -48,8 +48,8 @@ docker compose version
 ## 3. Clone HomeSOC repo and configure env
 ```bash
 cd /opt
-git clone https://github.com/fredzirbel/homesoc-platform.git
-cd /opt/homesoc-platform
+git clone https://github.com/fredzirbel/HomeSOC.git /opt/homesoc
+cd /opt/homesoc
 ```
 
 Follow steps 1 and 2 of the [quick start](../../README.md#quick-start).
@@ -75,7 +75,7 @@ After=docker.service network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/opt/homesoc-platform
+WorkingDirectory=/opt/homesoc
 ExecStart=/usr/bin/docker compose up -d
 ExecStop=/usr/bin/docker compose down
 TimeoutStartSec=0

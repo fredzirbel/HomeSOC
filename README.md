@@ -8,7 +8,7 @@
 ![Docker](https://img.shields.io/badge/runtime-Docker-2496ED?logo=docker&logoColor=white)
 ![Elastic](https://img.shields.io/badge/backend-Elasticsearch-005571?logo=elasticsearch&logoColor=white)
 ![Status](https://img.shields.io/badge/status-active-success)
-[![CI](https://github.com/fredzirbel/homesoc-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/fredzirbel/homesoc-platform/actions/workflows/ci.yml)
+[![CI](https://github.com/fredzirbel/HomeSOC/actions/workflows/ci.yml/badge.svg)](https://github.com/fredzirbel/HomeSOC/actions/workflows/ci.yml)
 
 </div>
 
