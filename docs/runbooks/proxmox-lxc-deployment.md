@@ -1,8 +1,8 @@
-# Proxmox LXC Deployment (Recommended)
+# Proxmox LXC Deployment
 
 Date baseline: July 28, 2026
 
-This deploys HomeSOC inside a dedicated Ubuntu LXC on your Proxmox host.
+This deploys HomeSOC inside a dedicated Ubuntu LXC on your Proxmox host. If you need the strongest isolation, Proxmox [recommends a VM](https://pve.proxmox.com/pve-docs/chapter-pct.html) for containers instead.
 
 ## 1. Create LXC (on Proxmox)
 Suggested container:
@@ -48,16 +48,13 @@ docker compose version
 ## 3. Clone HomeSOC repo and configure env
 ```bash
 cd /opt
-git clone <YOUR_GITHUB_REPO_URL> homesoc-platform
+git clone https://github.com/fredzirbel/homesoc-platform.git
 cd /opt/homesoc-platform
-cp .env.example .env
 ```
 
-Follow the [quick start](../../README.md#quick-start) and
-[observer setup](observer.md). Use the dedicated runtime account. The
-Elasticsearch administrator password must stay out of the API environment.
+Follow steps 1 and 2 of the [quick start](../../README.md#quick-start).
 
-## 5. Configure log forwarding
+## 4. Configure log forwarding
 1. OPNsense -> Logstash syslog target at `<LXC_IP>:5140`.
 2. Proxmox node -> rsyslog forward to `<LXC_IP>:5140`.
 3. Verify the configured hostname matches the parsed syslog host.
@@ -66,7 +63,7 @@ See:
 - `opnsense-syslog-setup.md`
 - `proxmox-log-forwarding.md`
 
-## 6. Auto-start on boot with systemd
+## 5. Auto-start on boot with systemd
 Create `/etc/systemd/system/homesoc-compose.service`:
 
 ```ini
@@ -95,7 +92,7 @@ systemctl start homesoc-compose.service
 systemctl status homesoc-compose.service --no-pager
 ```
 
-## 7. Verification
+## 6. Verification
 ```bash
 curl -s http://localhost:8000/health
 ```

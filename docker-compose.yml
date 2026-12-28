@@ -1,4 +1,4 @@
-# HomeSOC Platform — self-contained ELK stack
+# HomeSOC Platform: self-contained ELK stack
 #
 # Brings up Elasticsearch + Logstash + Kibana + the HomeSOC detection API.
 # All secrets are read from a local .env file (copy .env.example -> .env first).
@@ -20,7 +20,7 @@ services:
     volumes:
       - esdata:/usr/share/elasticsearch/data
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"  # only for checks on this host
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:9200 | grep -qE '200|401'"]
@@ -28,22 +28,40 @@ services:
       timeout: 10s
       retries: 5
 
+  # Sets passwords and creates accounts and indices, then stops
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.1
+    container_name: homesoc-setup
+    entrypoint: ["bash", "/setup.sh"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?set KIBANA_SYSTEM_PASSWORD in .env}
+      LOGSTASH_PASSWORD: ${LOGSTASH_PASSWORD:?set LOGSTASH_PASSWORD in .env}
+      ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-homesoc_runtime}
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?set ELASTICSEARCH_PASSWORD in .env}
+    volumes:
+      - ./infra/elasticsearch/setup.sh:/setup.sh:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: "no"
+
   logstash:
     image: docker.elastic.co/logstash/logstash:9.3.1
     container_name: homesoc-logstash
     environment:
       - LS_JAVA_OPTS=-Xms512m -Xmx512m
       - xpack.monitoring.enabled=false
-      - ELASTICSEARCH_USERNAME=elastic
-      - ELASTICSEARCH_PASSWORD=${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
+      - ELASTICSEARCH_USERNAME=homesoc_logstash
+      - ELASTICSEARCH_PASSWORD=${LOGSTASH_PASSWORD:?set LOGSTASH_PASSWORD in .env}
     volumes:
       - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
     ports:
       - "5140:5140/udp"
       - "5140:5140/tcp"
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   kibana:
@@ -54,10 +72,11 @@ services:
       - ELASTICSEARCH_USERNAME=kibana_system
       - ELASTICSEARCH_PASSWORD=${KIBANA_SYSTEM_PASSWORD:?set KIBANA_SYSTEM_PASSWORD in .env}
     ports:
-      - "5601:5601"
+      # No TLS, so only this host by default. KIBANA_BIND in .env opens it to the network
+      - "${KIBANA_BIND:-127.0.0.1}:5601:5601"
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:5601/api/status | grep -q 'available'"]
@@ -84,10 +103,10 @@ services:
     volumes:
       - observer_state:/state
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")'"]

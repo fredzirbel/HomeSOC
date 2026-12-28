@@ -30,6 +30,7 @@ jobs:
         env:
           ELASTIC_PASSWORD: ci-only-elastic-password
           KIBANA_SYSTEM_PASSWORD: ci-only-kibana-password
+          LOGSTASH_PASSWORD: ci-only-logstash-password
           ELASTICSEARCH_PASSWORD: ci-only-elastic-password
         run: cp .env.example .env && docker compose config --quiet
       - name: Build API image

@@ -127,6 +127,30 @@ def test_enrollment_restart_and_rollover() -> None:
         db.close()
 
 
+def test_first_logs_of_a_new_install_are_not_history() -> None:
+    from threading import Event
+
+    from apps.worker.main import Worker
+    from libs.common.config import Settings
+
+    client = Mock()
+    worker = Worker(Settings(proxmox_host="demo"))
+    client.indices.get_settings.return_value = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        db = connect(tmp + "/state")
+        assert worker.poll(db, client, Event()) == 15
+        assert worker.health()["worker"] == "waiting for the first Proxmox log"
+        assert not worker.health()["ok"]
+
+        shard = {"settings": {"index": {"uuid": "one", "number_of_shards": "1"}}}
+        client.indices.get_settings.return_value = {"proxmox-a": shard}
+        client.search.return_value = {"timed_out": False, "_shards": {"failed": 0}, "hits": {"hits": []}}
+        worker.poll(db, client, Event())
+        assert client.search.call_args.kwargs["query"]["range"]["_seq_no"]["gt"] == -1
+        assert worker.health()["ok"]
+        db.close()
+
+
 def test_worker_retries_storage_errors() -> None:
     from unittest.mock import patch
 

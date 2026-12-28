@@ -3,51 +3,23 @@
 The API runs one Linux worker using a file lock and SQLite. Keep one replica and one
 Uvicorn process. The Compose volume at `/state` must be writable by UID 10001.
 The API gets only its own credentials. Protect port 8000 with a trusted network or
-TLS proxy. Keep collector and database ports private.
+TLS proxy. Compose binds it to the host itself. Keep collector and database ports private.
 
-## Provision Elasticsearch once
+## What the setup step creates
 
-Start Elasticsearch and Kibana following the README. In Kibana Dev Tools, use an
-administrator for these requests. For an existing installation inspect the indices
-first and preserve existing data. Create only missing indices. Choose a replica
-count appropriate to the cluster. These examples assume one node.
+`docker compose up` runs [setup.sh](../../infra/elasticsearch/setup.sh) before the
+services that need it. It creates missing indices and leaves existing ones alone.
 
-```http
-PUT homesoc-worker-status-v1
-{
-  "settings": {"number_of_replicas": 0},
-  "mappings": {"properties": {
-    "@timestamp": {"type": "date"}, "last_seen": {"type": "date"},
-    "processed": {"type": "long"}, "skipped": {"type": "long"},
-    "alerts": {"type": "long"}, "suppressed": {"type": "long"},
-    "indices": {"type": "long"}, "catching_up": {"type": "boolean"}
-  }}
-}
+| Account | May do |
+| --- | --- |
+| `homesoc_logstash` | Add logs to `proxmox-*` and `suricata-*` |
+| `homesoc_runtime` | Read `proxmox-*`, add alerts, update its own status |
+| `kibana_system` | Built in, used by Kibana itself |
+| `elastic` | Administrator, only for you and the setup step |
 
-PUT homesoc-alerts-observer-v1
-{
-  "settings": {"number_of_replicas": 0},
-  "mappings": {"properties": {
-    "@timestamp": {"type": "date"}, "rule_id": {"type": "keyword"},
-    "input_id": {"type": "keyword"}, "input_index": {"type": "keyword"},
-    "input_time": {"type": "keyword"}, "dry_run": {"type": "boolean"}
-  }}
-}
-
-PUT _security/role/homesoc_observer
-{
-  "cluster": [],
-  "indices": [
-    {"names":["proxmox-*"], "privileges":["read","view_index_metadata"]},
-    {"names":["homesoc-alerts-observer-v1"], "privileges":["create_doc"]},
-    {"names":["homesoc-worker-status-v1"], "privileges":["index"]}
-  ]
-}
-```
-
-In Stack Management create a native user named `homesoc_runtime` with only this
-role. Store its password in `ELASTICSEARCH_PASSWORD` in the private .env file.
-Use separate credentials for Kibana and the elastic administrator.
+The passwords come from `.env`. To change one, edit `.env` and run
+`docker compose up -d` again. The exception is `elastic`: change it in Kibana first,
+then in `.env`. Both output indices have no replicas, which fits a single node.
 Set `PROXMOX_HOST` to the exact hostname in your parsed records.
 
 ## Check operation
@@ -64,7 +36,8 @@ Restrict dashboard read access separately. Plan retention for the alert index.
 
 ## Checkpoint semantics
 
-First enrollment sets each existing index cursor to its latest visible sequence
+A new install checks every log from the first one on. Where logs already exist,
+first enrollment sets each existing index cursor to its latest visible sequence
 number. New index UUIDs start from the beginning. The observer expects append-only
 single-shard indices and increasing visible sequence numbers. Out-of-order visibility,
 deletions or expired indices can leave gaps. A multi-shard input stops polling.
