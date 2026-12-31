@@ -1,49 +1,60 @@
 # Observer setup and recovery
 
-The API runs one Linux worker using a file lock and SQLite. Keep one replica and one
-Uvicorn process. The Compose volume at `/state` must be writable by UID 10001.
-The API gets only its own credentials. Protect port 8000 with a trusted network or
-TLS proxy. Compose binds it to the host itself. Keep collector and database ports private.
+The container `homesoc-api` runs the observer (the worker that runs the rules) and answers
+`/health`. The container `homesoc-page` shows the results. Run one of each.
 
-## What the setup step creates
+## Accounts
 
-`docker compose up` runs [setup.sh](../../infra/elasticsearch/setup.sh) before the
-services that need it. It creates missing indices and leaves existing ones alone.
+`docker compose up` runs [setup.sh](../../infra/elasticsearch/setup.sh) first. It creates
+what is missing and leaves existing indices alone.
 
 | Account | May do |
 | --- | --- |
 | `homesoc_logstash` | Add logs to `proxmox-*` and `suricata-*` |
-| `homesoc_runtime` | Read `proxmox-*`, add alerts, update its own status |
+| `homesoc_runtime` | Read logs, add alerts, update its own status |
+| `homesoc_page` | Read logs, alerts and status |
 | `kibana_system` | Built in, used by Kibana itself |
 | `elastic` | Administrator, only for you and the setup step |
 
-The passwords come from `.env`. To change one, edit `.env` and run
-`docker compose up -d` again. The exception is `elastic`: change it in Kibana first,
-then in `.env`. Both output indices have no replicas, which fits a single node.
-Set `PROXMOX_HOST` to the exact hostname in your parsed records.
+The passwords come from `.env`. To change one, edit `.env` and run `docker compose up -d` again.
+The exception is `elastic`: change it in Kibana first, then in `.env`.
 
-## Check operation
+## What /health says
 
-Forward Proxmox syslog and verify a matching index exists. Until then the API
-returns 503 and retries. Check `GET /health` twice about 20 seconds apart.
-The heartbeat should advance. Compare last_seen with the latest source arrival.
-Processed includes skipped records. No matches alone cannot establish feed health.
+```bash
+curl -sS http://localhost:8000/health
+```
 
-In Kibana Discover, inspect `homesoc-worker-status-v1` for counters and
-`homesoc-alerts-observer-v1` for matches. Follow input_index and input_id to the
-source document. The observer timestamps processing separately from the collector.
-Restrict dashboard read access separately. Plan retention for the alert index.
+| Field | Meaning |
+| --- | --- |
+| `ok` | The last check is less than 3 minutes old and every rule works |
+| `worker` | `running`, or the reason why not |
+| `checked_until` | Up to when the rules have seen the logs |
+| `processed`, `last_seen` | Number of logs so far, and when the newest one arrived |
+| `silent_sources` | Machines that stopped sending (rule HS-008). `ok` stays true, because HomeSOC itself works |
+| `broken_rules` | Rules with a mistake. The other rules keep running |
+| `notify_error` | Why the last phone message failed. The alert itself is stored |
 
-## Checkpoint semantics
+An answer with `"ok":false` has the status code 503. `docker compose logs --tail 30 homesoc-api` says more.
 
-A new install checks every log from the first one on. Where logs already exist,
-first enrollment sets each existing index cursor to its latest visible sequence
-number. New index UUIDs start from the beginning. The observer expects append-only
-single-shard indices and increasing visible sequence numbers. Out-of-order visibility,
-deletions or expired indices can leave gaps. A multi-shard input stops polling.
-Errors retry after 2 to 60 seconds. A stale heartbeat or failed poll returns 503.
+## Phone messages
 
-Stable alert IDs make retries idempotent. The committed cursor and per-host rule
-suppression deadlines survive restarts. Preserve the volume when updating the API.
-Stop the API before copying SQLite state. Losing the database causes fresh enrollment
-and skips existing history. Suricata collection is independent of this worker.
+High alerts go to [ntfy](https://docs.ntfy.sh/publish/) if `NTFY_URL` is set in `.env`, for example
+`https://ntfy.example.org/homelab`. Use `NTFY_TOKEN` if the topic needs a login. Give the token write
+access to that topic only. After a change, run `docker compose up -d homesoc-api`.
+
+## How alerts are counted
+
+Every 30 seconds a rule looks at its last `window_minutes`. A result makes an alert, unless there
+is already one with the same `key` columns within `quiet_minutes`. So a second attacker always makes
+a new alert, and the same one doesn't fill the page.
+
+The observer keeps its place in the index `homesoc-worker-status-v1`, so a restart loses nothing.
+After a pause it checks the missed time in steps, up to one day back. Alerts are in
+`homesoc-alerts-observer-v1`.
+
+## How long logs stay
+
+New daily indices are deleted after `LOG_DAYS` days
+([index lifecycle management](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)).
+Alerts stay. To change the time, edit `.env` and run `docker compose up -d`.

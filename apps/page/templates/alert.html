@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import when, level, techniques %}
+{% block title %}{{ alert.name }} - HomeSOC{% endblock %}
+{% block content %}
+<h1>{{ alert.name }}</h1>
+<p class="lead">{{ alert.evidence }}.</p>
+{% if alert.practice %}<p class="note">Practice: this attack was made up to test the rules.</p>{% endif %}
+{% if demo %}<p class="note">Demo with made-up logs</p>{% endif %}
+
+<section class="card">
+    <dl class="facts">
+        <dt>Severity</dt><dd>{{ level(alert.severity) }}</dd>
+        {% if alert.first and alert.first != alert.last %}<dt>First log</dt><dd>{{ when(alert.first, "long") }}</dd>{% endif %}
+        <dt>Last log</dt><dd>{{ when(alert.last, "long") }}</dd>
+        {% if alert.host %}<dt>Host</dt><dd>{{ alert.host }}</dd>{% endif %}
+        {% if alert.address %}<dt>Address</dt><dd class="mono">{{ alert.address }}</dd>{% endif %}
+        {% if alert.account %}<dt>Account</dt><dd class="mono">{{ alert.account }}</dd>{% endif %}
+        {% if alert.techniques %}<dt>ATT&amp;CK</dt><dd>{{ techniques(alert.techniques) }} <span class="note">MITRE's catalog of what attackers do</span></dd>{% endif %}
+        {% if rule %}<dt>Rule</dt><dd><a href="/rules/{{ rule.id }}">{{ rule.id }}</a></dd>
+        {% elif alert.rule_id %}<dt>Rule</dt><dd>{{ alert.rule_id }}, which is no longer in the rules folder</dd>{% endif %}
+    </dl>
+</section>
+{% if rule %}{% include "advice.html" %}{% endif %}
+{% if has_logs %}
+<section class="card">
+    <div class="head"><h2>The logs behind it</h2>{% if not demo %}<a class="button" href="{{ link }}">Open in Kibana</a>{% endif %}</div>
+    {% if lines %}
+    {% if lines | length == most %}<p class="note">The first {{ most }} lines{{ ". Kibana shows more" if not demo }}.</p>{% endif %}
+    <ol class="logs">
+        {% for line in lines %}
+        <li><p class="note">{{ when(line["@timestamp"] | time, "log") }} {{ line.host_name }}, {{ line.program }}</p><p>{{ line.message }}</p></li>
+        {% endfor %}
+    </ol>
+    {% else %}<p>There are no logs from that time any more. Logs are deleted after a while, alerts stay.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

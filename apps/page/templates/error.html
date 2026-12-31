@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - HomeSOC{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="lead">{{ text }}</p>
+<p class="lead"><a href="/">Back to today</a></p>
+<p class="warning" id="offline" role="status" hidden>This page can't reach HomeSOC any more.</p>
+{% endblock %}

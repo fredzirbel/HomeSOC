@@ -1,0 +1,156 @@
+{
+  "sources": {"pve": 12, "OPNsense": 2, "Suricata": 93600},
+  "logs_per_minute": [14, 16, 10, 19, 22, 11, 9, 9, 7, 19, 24, 16, 8, 14, 23, 24, 18, 15, 12, 10, 15, 13, 7, 15, 15, 13, 12, 16, 16, 18, 9, 17, 19, 23, 14, 12, 14, 22, 15, 9, 24, 16, 7, 16, 16, 23, 13, 20, 20, 16, 20, 21, 12, 14, 16, 15, 8, 9, 8, 21],
+  "alerts": [
+    {
+      "alert_id": "demo-scan",
+      "@timestamp": 270,
+      "rule_id": "HS-004",
+      "rule_name": "Port scan on the firewall",
+      "severity": "medium",
+      "attack_technique": [
+        "T1595.001",
+        "T1046"
+      ],
+      "host_name": "OPNsense",
+      "source_ip": "203.0.113.50",
+      "account": null,
+      "first_seen": 290,
+      "last_seen": 276,
+      "evidence": "203.0.113.50 tried 15 different ports on OPNsense, all blocked"
+    },
+    {
+      "alert_id": "demo-login",
+      "@timestamp": 335,
+      "rule_id": "HS-007",
+      "rule_name": "Login after many wrong passwords",
+      "severity": "high",
+      "attack_technique": [
+        "T1110.001",
+        "T1078"
+      ],
+      "host_name": "pve",
+      "source_ip": "203.0.113.50",
+      "account": "root",
+      "first_seen": 420,
+      "last_seen": 344,
+      "evidence": "203.0.113.50 signed in as root on pve after 15 failures on 7 accounts"
+    },
+    {
+      "alert_id": "demo-guessing",
+      "@timestamp": 335,
+      "rule_id": "HS-006",
+      "rule_name": "Password guessing over SSH",
+      "severity": "medium",
+      "attack_technique": [
+        "T1110.001"
+      ],
+      "host_name": "pve",
+      "source_ip": "203.0.113.50",
+      "account": null,
+      "first_seen": 420,
+      "last_seen": 350,
+      "evidence": "203.0.113.50 failed 15 times on 7 accounts on pve"
+    },
+    {
+      "alert_id": "demo-silent",
+      "@timestamp": 7190,
+      "rule_id": "HS-008",
+      "rule_name": "A log source went silent",
+      "severity": "medium",
+      "attack_technique": [
+        "T1685"
+      ],
+      "host_name": "Suricata",
+      "source_ip": null,
+      "account": null,
+      "first_seen": 93600,
+      "last_seen": 93600,
+      "evidence": "No logs from Suricata for 1 day"
+    },
+    {
+      "alert_id": "demo-typo-proxmox",
+      "@timestamp": 9580,
+      "rule_id": "HS-002",
+      "rule_name": "Wrong password for Proxmox root",
+      "severity": "low",
+      "attack_technique": [
+        "T1110.001"
+      ],
+      "host_name": "pve",
+      "source_ip": "192.168.1.23",
+      "account": null,
+      "first_seen": 9600,
+      "last_seen": 9600,
+      "evidence": "192.168.1.23 failed 1 time to sign in to pve as root on the Proxmox web page"
+    },
+    {
+      "alert_id": "demo-typo-firewall",
+      "@timestamp": 97185,
+      "rule_id": "HS-001",
+      "rule_name": "Wrong password on the firewall",
+      "severity": "low",
+      "attack_technique": [
+        "T1110.001"
+      ],
+      "host_name": "OPNsense",
+      "source_ip": "192.168.1.23",
+      "account": null,
+      "first_seen": 97200,
+      "last_seen": 97200,
+      "evidence": "192.168.1.23 failed 1 time to sign in to OPNsense, on 1 account"
+    },
+    {
+      "alert_id": "demo-typo-admin",
+      "@timestamp": 349980,
+      "rule_id": "HS-001",
+      "rule_name": "Wrong password on the firewall",
+      "severity": "low",
+      "attack_technique": [
+        "T1110.001"
+      ],
+      "host_name": "OPNsense",
+      "source_ip": "192.168.1.31",
+      "account": null,
+      "first_seen": 350000,
+      "last_seen": 350000,
+      "evidence": "192.168.1.31 failed 1 time to sign in to OPNsense, on 1 account"
+    }
+  ],
+  "logs": [
+    [420, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40112 ssh2"],
+    [415, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40118 ssh2"],
+    [410, "pve", "sshd-session", "Failed password for invalid user admin from 203.0.113.50 port 40124 ssh2"],
+    [405, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40130 ssh2"],
+    [400, "pve", "sshd-session", "Failed password for invalid user test from 203.0.113.50 port 40136 ssh2"],
+    [395, "pve", "sshd-session", "Failed password for invalid user ubuntu from 203.0.113.50 port 40142 ssh2"],
+    [390, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40148 ssh2"],
+    [385, "pve", "sshd-session", "Failed password for invalid user admin from 203.0.113.50 port 40154 ssh2"],
+    [380, "pve", "sshd-session", "Failed password for invalid user oracle from 203.0.113.50 port 40160 ssh2"],
+    [375, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40166 ssh2"],
+    [370, "pve", "sshd-session", "Failed password for invalid user postgres from 203.0.113.50 port 40172 ssh2"],
+    [365, "pve", "sshd-session", "Failed password for invalid user git from 203.0.113.50 port 40178 ssh2"],
+    [360, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40184 ssh2"],
+    [355, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40190 ssh2"],
+    [350, "pve", "sshd-session", "Failed password for root from 203.0.113.50 port 40196 ssh2"],
+    [344, "pve", "sshd-session", "Accepted password for root from 203.0.113.50 port 40212 ssh2"],
+    [290, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5500,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51200,21,0,S,1234567,,1024,,mss"],
+    [289, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5501,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51201,22,0,S,1235478,,1024,,mss"],
+    [288, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5502,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51202,23,0,S,1236389,,1024,,mss"],
+    [287, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5503,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51203,25,0,S,1237300,,1024,,mss"],
+    [286, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5504,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51204,53,0,S,1238211,,1024,,mss"],
+    [285, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5505,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51205,80,0,S,1239122,,1024,,mss"],
+    [284, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5506,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51206,110,0,S,1240033,,1024,,mss"],
+    [283, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5507,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51207,139,0,S,1240944,,1024,,mss"],
+    [282, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5508,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51208,443,0,S,1241855,,1024,,mss"],
+    [281, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5509,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51209,445,0,S,1242766,,1024,,mss"],
+    [280, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5510,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51210,3306,0,S,1243677,,1024,,mss"],
+    [279, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5511,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51211,3389,0,S,1244588,,1024,,mss"],
+    [278, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5512,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51212,5432,0,S,1245499,,1024,,mss"],
+    [277, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5513,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51213,5900,0,S,1246410,,1024,,mss"],
+    [276, "OPNsense", "filterlog", "69,,,02f4bab031b57d1e30553ce08e0ec131,igc0,match,block,in,4,0x0,,241,5514,0,none,6,tcp,44,203.0.113.50,192.0.2.5,51214,8080,0,S,1247321,,1024,,mss"],
+    [9600, "pve", "pvedaemon", "authentication failure; rhost=::ffff:192.168.1.23 user=root@pam msg=Authentication failure"],
+    [97200, "OPNsense", "audit", "/index.php: Web GUI authentication error for 'root' from 192.168.1.23"],
+    [350000, "OPNsense", "audit", "/index.php: Web GUI authentication error for 'admin' from 192.168.1.31"]
+  ]
+}

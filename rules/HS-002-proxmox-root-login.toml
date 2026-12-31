@@ -1,0 +1,25 @@
+id = "HS-002"
+name = "Wrong password for Proxmox root"
+technique = ["T1110.001"]
+window_minutes = 10
+quiet_minutes = 60
+key = ["source_ip", "host", "severity"]
+sentence = "{source_ip} failed {failures:time} to sign in to {host} as root on the Proxmox web page"
+why = "root on Proxmox controls every virtual machine. One wrong password is usually a typo, five in ten minutes are usually not."
+next_steps = [
+  "Check whose device has this address. A reverse proxy shows its own address here, then look in the proxy's log.",
+  "Look for “successful auth for user 'root@pam'” after the failures.",
+  "Open Datacenter, Permissions, Two Factor in Proxmox and check that root has a second factor.",
+]
+
+# Proxmox writes: authentication failure; rhost=::ffff:192.0.2.10 user=root@pam msg=...
+query = '''
+FROM proxmox-*
+| WHERE @timestamp >= ?_tstart AND @timestamp < ?_tend
+| WHERE STARTS_WITH(program, "pvedaemon")
+| GROK message "^authentication failure; rhost=(::ffff:)?%{IP:source_ip} user=root@pam msg="
+| WHERE source_ip IS NOT NULL
+| STATS failures = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp)
+    BY source_ip, host = host_name
+| EVAL severity = CASE(failures >= 5, "medium", "low")
+'''

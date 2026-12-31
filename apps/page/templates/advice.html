@@ -1,0 +1,8 @@
+<section class="card">
+    <h2>Why it matters</h2>
+    <p class="text">{{ rule.why }}</p>
+</section>
+<section class="card">
+    <h2>What to do next</h2>
+    <ol class="steps">{% for step in rule.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
+</section>

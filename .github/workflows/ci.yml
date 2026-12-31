@@ -11,6 +11,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      elasticsearch:
+        image: elasticsearch:9.5.9
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: -Xms1g -Xmx1g
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200"
+          --health-interval 5s --health-retries 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -24,14 +35,44 @@ jobs:
         run: python -m ruff check .
       - name: Type check
         run: python -m mypy apps libs
-      - name: Test
+      - name: Test, with the real queries on a real Elasticsearch
         run: python -m pytest -q
-      - name: Validate Compose
         env:
-          ELASTIC_PASSWORD: ci-only-elastic-password
-          KIBANA_SYSTEM_PASSWORD: ci-only-kibana-password
-          LOGSTASH_PASSWORD: ci-only-logstash-password
-          ELASTICSEARCH_PASSWORD: ci-only-elastic-password
-        run: cp .env.example .env && docker compose config --quiet
-      - name: Build API image
-        run: docker build --tag homesoc-api:test .
+          TEST_ELASTICSEARCH_URL: http://localhost:9200
+
+  # The quick start of the README, then a practice attack that must raise its alerts
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create settings
+        run: |
+          cp .env.example .env
+          for name in ELASTICSEARCH_PASSWORD ELASTIC_PASSWORD KIBANA_SYSTEM_PASSWORD LOGSTASH_PASSWORD PAGE_PASSWORD; do
+            sed -i "s/^$name=$/$name=$(openssl rand -hex 24)/" .env
+          done
+      - name: Start everything except Kibana
+        run: docker compose up -d --build homesoc-api homesoc-page logstash
+      - name: Send practice case 1 and wait for the alerts
+        run: |
+          for try in $(seq 30); do
+            docker compose exec -T homesoc-api python -m apps.practice 1 && break
+            sleep 5
+          done
+          for try in $(seq 30); do
+            page="$(curl -sS http://localhost:8080/)"
+            if grep -q 'Login after many wrong passwords' <<<"$page" && grep -q 'Port scan' <<<"$page"; then
+              curl -fsS http://localhost:8000/health && exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Show logs
+        if: failure()
+        run: docker compose logs --tail 50
+      - name: Demo starts without settings
+        run: |
+          docker compose down
+          rm .env
+          docker compose -f docker-compose.demo.yml up -d --build
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8080/ | grep 'One alert needs you'

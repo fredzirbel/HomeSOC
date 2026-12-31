@@ -1,0 +1,31 @@
+id = "HS-007"
+name = "Login after many wrong passwords"
+severity = "high"
+technique = ["T1110.001", "T1078"]
+window_minutes = 60
+quiet_minutes = 60
+key = ["source_ip", "host", "account"]
+sentence = "{source_ip} signed in as {account} on {host} after {failures:failure} on {accounts:account}"
+why = "Guessing is noise. Guessing that ends with a login can be a break-in, so this is the alert to look at first."
+next_steps = [
+  "Ask the owner of the account: was this you?",
+  "If not, close the session, change the password and take the server off the network before you clean up.",
+  "Read what happened after the login: new accounts, new SSH keys, new scheduled jobs.",
+]
+
+# Compares two things: the time of the last login, and the failures before it from the same address.
+query = '''
+FROM proxmox-*
+| WHERE @timestamp >= ?_tstart AND @timestamp < ?_tend
+| WHERE STARTS_WITH(program, "sshd")
+| GROK message "^(?<outcome>Failed|Accepted) [^ ]+ for (invalid user )?%{GREEDYDATA:user} from %{IP:source_ip} port %{INT} ssh2"
+| WHERE source_ip IS NOT NULL
+| INLINE STATS login = MAX(@timestamp) WHERE outcome == "Accepted" BY source_ip, host_name
+| WHERE @timestamp <= login
+| STATS failures = COUNT(*) WHERE outcome == "Failed",
+        accounts = COUNT_DISTINCT(user) WHERE outcome == "Failed",
+        account = MAX(user) WHERE outcome == "Accepted" AND @timestamp == login,
+        first_seen = MIN(@timestamp), last_seen = MAX(login)
+    BY source_ip, host = host_name
+| WHERE failures >= 5
+'''

@@ -1,12 +1,28 @@
-# OPNsense Syslog Setup (MVP)
+# OPNsense log forwarding to HomeSOC
 
-1. Open OPNsense web UI.
-2. Navigate to `System -> Settings -> Logging / Targets`.
-3. Add a remote log target pointing to the HomeSOC Logstash host.
-4. Protocol: UDP (or TCP if preferred).
-5. Port: `5140`.
-6. Select relevant facilities (firewall, auth, system).
-7. Save and apply.
+These steps send the firewall's logs to HomeSOC. They are done on the OPNsense web page.
 
-Logstash accepts the raw syslog stream directly and writes parsed events to Elasticsearch.
-Use the FastAPI `/ingest/syslog` endpoint only for authenticated previews.
+1. Open **System, Settings, Logging**, tab **Remote**, and add a destination
+   ([documentation](https://docs.opnsense.org/manual/settingsmenu.html#logging)):
+
+   | Option | Value |
+   | --- | --- |
+   | Transport | TCP(4) |
+   | Applications | `filterlog` (firewall), `audit` (logins), and `suricata` if you use it |
+   | Hostname | Address of the HomeSOC host |
+   | Port | `5140` |
+   | RFC5424 | Off |
+   | Suppress duplicate messages | Off, the rules count every message |
+
+2. Save and apply.
+3. For the port scan rule, open **Firewall, Settings, Advanced** and check under **Logging** that
+   packets blocked by the default rule are logged
+   ([documentation](https://docs.opnsense.org/manual/firewall_settings.html#logging)). Without
+   them HS-004 has nothing to count.
+4. For Suricata, turn on **Enable eve syslog output** in **Services, Intrusion Detection, Administration**.
+
+**Check it:** sign out of OPNsense and enter a wrong password once. Within a minute the HomeSOC page
+shows a low alert from HS-001, and the firewall is listed under "Log sources".
+
+A busy firewall writes many logs. Watch the disk of the HomeSOC host during the first days, and
+lower `LOG_DAYS` in `.env` if it fills up.

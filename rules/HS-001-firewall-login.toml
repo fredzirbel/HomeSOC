@@ -1,0 +1,26 @@
+id = "HS-001"
+name = "Wrong password on the firewall"
+technique = ["T1110.001"]
+window_minutes = 10
+quiet_minutes = 60
+key = ["source_ip", "host", "severity"]
+sentence = "{source_ip} failed {failures:time} to sign in to {host}, on {accounts:account}"
+why = "Whoever controls the firewall controls every door of the network. One wrong password is usually a typo, five in ten minutes are usually not."
+next_steps = [
+  "Check whose device has this address. Is it yours?",
+  "Look for “Successful login for user” from the same address after the failures.",
+  "If the address is on the internet, close the firewall's web page to the outside.",
+]
+
+# OPNsense writes: Web GUI authentication error for 'root' from 192.0.2.10
+query = '''
+FROM proxmox-*
+| WHERE @timestamp >= ?_tstart AND @timestamp < ?_tend
+| WHERE STARTS_WITH(program, "audit")
+| GROK message "Web GUI authentication error for '%{GREEDYDATA:account}' from %{IP:source_ip}"
+| WHERE source_ip IS NOT NULL
+| STATS failures = COUNT(*), accounts = COUNT_DISTINCT(account),
+        first_seen = MIN(@timestamp), last_seen = MAX(@timestamp)
+    BY source_ip, host = host_name
+| EVAL severity = CASE(failures >= 5, "high", "low")
+'''

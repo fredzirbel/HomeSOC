@@ -1,0 +1,3 @@
+{% macro when(time, style="short") %}<time datetime="{{ time.isoformat() }}" data-style="{{ style }}">{{ time | utc }}</time>{% endmacro %}
+{% macro techniques(ids) %}{% for id in ids %}<a href="https://attack.mitre.org/techniques/{{ id | replace('.', '/') }}/" rel="noreferrer">{{ id }}</a>{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
+{% macro level(severity) %}<span class="v {{ {'high': 'bad', 'medium': 'unsure'}.get(severity, 'soft') }}">{{ severity | capitalize }}</span>{% endmacro %}

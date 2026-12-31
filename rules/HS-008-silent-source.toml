@@ -1,0 +1,27 @@
+id = "HS-008"
+name = "A log source went silent"
+severity = "medium"
+technique = ["T1685"]
+window_minutes = 10080
+quiet_minutes = 0
+key = ["host"]
+sentence = "No logs from {host} for {silent_minutes:duration}"
+why = "Without logs no rule can find anything, so silence looks exactly like safety. An attacker who turns logging off counts on that."
+next_steps = [
+  "Is the machine on? Can you reach it?",
+  "On the machine, check the program that sends the logs, for example: systemctl status rsyslog",
+  "Check that Logstash runs: docker compose ps logstash",
+]
+
+# Every machine that sent at least 100 logs in the last 7 days counts as a source.
+# Suricata only writes when it sees something, so it may stay quiet for a day.
+query = '''
+FROM proxmox-*,suricata-* METADATA _index
+| WHERE @timestamp >= ?_tstart AND @timestamp < ?_tend
+| WHERE NOT STARTS_WITH(COALESCE(host_name, ""), "practice-")
+| EVAL host = CASE(STARTS_WITH(_index, "suricata-"), "Suricata", host_name)
+| STATS logs = COUNT(*), last_seen = MAX(@timestamp) BY host
+| WHERE logs >= 100 AND host IS NOT NULL
+| EVAL silent_minutes = DATE_DIFF("minute", last_seen, ?_tend)
+| WHERE silent_minutes >= CASE(host == "Suricata", 1440, 60)
+'''
