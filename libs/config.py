@@ -7,12 +7,9 @@ class Settings(BaseSettings):
     elasticsearch_url: str = "http://localhost:9200"
     elasticsearch_username: str = ""
     elasticsearch_password: str = ""
-    elasticsearch_verify_certs: bool = False
-    discord_webhook_url: str = ""
-    preview_token: str = ""
-    proxmox_host: str = "pve"
-    suppression_seconds: int = 300
-    log_level: str = "INFO"
+    elasticsearch_verify_certs: bool = True
+    ntfy_url: str = ""
+    ntfy_token: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

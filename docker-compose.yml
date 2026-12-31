@@ -1,14 +1,14 @@
 # HomeSOC Platform: self-contained ELK stack
 #
-# Brings up Elasticsearch + Logstash + Kibana + the HomeSOC detection API.
+# Brings up Elasticsearch, Logstash, Kibana, the HomeSOC worker and the HomeSOC page.
 # All secrets are read from a local .env file (copy .env.example -> .env first).
 # Never commit .env. Passwords below are supplied via environment only.
 #
-# Versions pinned to match the reference homelab deployment (Elastic 9.3.1).
+# Elastic 9.5.7 and newer fix CVE-2026-114938 (Java4Shell). Never go below.
 
 services:
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.1
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.9
     container_name: homesoc-elasticsearch
     environment:
       - discovery.type=single-node
@@ -30,7 +30,7 @@ services:
 
   # Sets passwords and creates accounts and indices, then stops
   setup:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.1
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.9
     container_name: homesoc-setup
     entrypoint: ["bash", "/setup.sh"]
     environment:
@@ -39,6 +39,8 @@ services:
       LOGSTASH_PASSWORD: ${LOGSTASH_PASSWORD:?set LOGSTASH_PASSWORD in .env}
       ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-homesoc_runtime}
       ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?set ELASTICSEARCH_PASSWORD in .env}
+      PAGE_PASSWORD: ${PAGE_PASSWORD:?set PAGE_PASSWORD in .env}
+      LOG_DAYS: ${LOG_DAYS:-30}
     volumes:
       - ./infra/elasticsearch/setup.sh:/setup.sh:ro
     depends_on:
@@ -47,7 +49,7 @@ services:
     restart: "no"
 
   logstash:
-    image: docker.elastic.co/logstash/logstash:9.3.1
+    image: docker.elastic.co/logstash/logstash:9.5.9
     container_name: homesoc-logstash
     environment:
       - LS_JAVA_OPTS=-Xms512m -Xmx512m
@@ -65,7 +67,7 @@ services:
     restart: unless-stopped
 
   kibana:
-    image: docker.elastic.co/kibana/kibana:9.3.1
+    image: docker.elastic.co/kibana/kibana:9.5.9
     container_name: homesoc-kibana
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
@@ -84,24 +86,23 @@ services:
       timeout: 10s
       retries: 5
 
+  # Runs the rules. Answers only /health
   homesoc-api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
+    image: homesoc
     container_name: homesoc-api
     environment:
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-homesoc_runtime}
       ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?set ELASTICSEARCH_PASSWORD in .env}
       ELASTICSEARCH_VERIFY_CERTS: ${ELASTICSEARCH_VERIFY_CERTS:-true}
-      PREVIEW_TOKEN: ${PREVIEW_TOKEN:-}
-      PROXMOX_HOST: ${PROXMOX_HOST:-pve}
-      SUPPRESSION_SECONDS: ${SUPPRESSION_SECONDS:-300}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - observer_state:/state
+      - ./rules:/app/rules:ro
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -114,6 +115,29 @@ services:
       timeout: 10s
       retries: 5
 
+  # The page. Its account can read, and nothing else
+  homesoc-page:
+    build: .
+    image: homesoc
+    container_name: homesoc-page
+    command: ["uvicorn", "apps.page.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      ELASTICSEARCH_USERNAME: homesoc_page
+      KIBANA_URL: ${KIBANA_URL:-http://localhost:5601}
+      ELASTICSEARCH_PASSWORD: ${PAGE_PASSWORD:?set PAGE_PASSWORD in .env}
+      ELASTICSEARCH_VERIFY_CERTS: ${ELASTICSEARCH_VERIFY_CERTS:-true}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./rules:/app/rules:ro
+    ports:
+      - "127.0.0.1:8080:8080"  # no login, so keep it on this host and use an SSH tunnel
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   esdata:
-  observer_state:

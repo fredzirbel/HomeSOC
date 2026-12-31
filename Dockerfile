@@ -8,11 +8,11 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY apps ./apps
 COPY libs ./libs
+COPY rules ./rules
 
 RUN pip install --no-cache-dir .
 
 RUN useradd --create-home --uid 10001 homesoc
-RUN mkdir /state && chown homesoc /state
 USER homesoc
 
 CMD ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,29 @@
+id = "HS-004"
+name = "Port scan on the firewall"
+severity = "medium"
+technique = ["T1595.001", "T1046"]
+window_minutes = 10
+quiet_minutes = 1440
+key = ["source_ip", "host"]
+sentence = "{source_ip} tried {ports:different port} on {host}, all blocked"
+why = "A port scan looks for open doors. Scans from the internet are normal and the firewall stopped this one. A scan from inside your own network is not normal."
+next_steps = [
+  "Is the address inside your network? Then find that device first.",
+  "Check whether the same address shows up in other alerts.",
+  "Check that no port in the list is one you opened on purpose.",
+]
+
+# filterlog writes comma separated values:
+# rule,subrule,anchor,label,interface,reason,action,direction,IP version,...,source,target,source port,target port,length,flags
+# Only first packets (flag S, SYN) count. Late answers from websites are blocked too, and they would look like a scan.
+query = '''
+FROM proxmox-*
+| WHERE @timestamp >= ?_tstart AND @timestamp < ?_tend
+| WHERE STARTS_WITH(program, "filterlog")
+| GROK message "^([^,]*,){6}block,in,(4,([^,]*,){7}tcp|6,([^,]*,){3}tcp,[^,]*),[^,]*,%{IP:source_ip},%{IP:target_ip},%{INT},%{INT:port:int},[^,]*,S[EC]*,"
+| WHERE port IS NOT NULL
+| STATS ports = COUNT_DISTINCT(port), attempts = COUNT(*),
+        first_seen = MIN(@timestamp), last_seen = MAX(@timestamp)
+    BY source_ip, host = host_name
+| WHERE ports >= 10
+'''
