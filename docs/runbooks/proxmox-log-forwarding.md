@@ -45,9 +45,9 @@ logger -p authpriv.info "homesoc test from proxmox"
 ```
 
 On the HomeSOC host, `curl -sS http://localhost:8000/health` shows `"ok":true` and a
-growing `processed` number within 15 seconds. In Kibana Discover, the message is in `proxmox-*`.
+growing `processed` number within 30 seconds. In Kibana Discover, the message is in `proxmox-*`.
 
 ## 5. Check that an alert appears
 
-Try to sign in to the Proxmox node over SSH with a wrong password once. After about
-15 seconds, `homesoc-alerts-observer-v1` holds an alert from rule HS-006.
+On the Proxmox web page, enter a wrong password for root once. Within a minute the HomeSOC page
+shows a low alert from rule HS-002 with your address.

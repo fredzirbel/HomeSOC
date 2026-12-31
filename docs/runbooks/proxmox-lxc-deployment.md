@@ -52,12 +52,11 @@ git clone https://github.com/fredzirbel/HomeSOC.git /opt/homesoc
 cd /opt/homesoc
 ```
 
-Follow steps 1 and 2 of the [quick start](../../README.md#quick-start).
+Follow steps 1 and 2 of the [installation](../../README.md#install).
 
 ## 4. Configure log forwarding
 1. OPNsense -> Logstash syslog target at `<LXC_IP>:5140`.
 2. Proxmox node -> rsyslog forward to `<LXC_IP>:5140`.
-3. Verify the configured hostname matches the parsed syslog host.
 
 See:
 - `opnsense-syslog-setup.md`
@@ -97,4 +96,4 @@ systemctl status homesoc-compose.service --no-pager
 curl -s http://localhost:8000/health
 ```
 
-See [authenticated replay](../../README.md#quick-start) for a preview-only test.
+Then send a [practice attack](../practice/README.md) through it.
