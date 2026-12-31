@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import techniques %}
+{% block title %}{{ rule.name }} - HomeSOC{% endblock %}
+{% block content %}
+<h1>{{ rule.name }}</h1>
+<section class="card">
+    <dl class="facts">
+        <dt>Rule</dt><dd>{{ rule.id }}</dd>
+        <dt>Severity</dt><dd>{{ rule | severity }}</dd>
+        <dt>Looks at</dt><dd>The last {{ rule.window_minutes | duration }}, every 30 seconds</dd>
+        <dt>Quiet time</dt><dd>{% if rule.quiet_minutes %}{{ rule.quiet_minutes | duration }}. After an alert, the same finding makes no new one for that long.{% else %}None. The same finding makes only one alert, however long it lasts.{% endif %}</dd>
+        <dt>ATT&amp;CK</dt><dd>{{ techniques(rule.technique) }} <span class="note">MITRE's catalog of what attackers do</span></dd>
+    </dl>
+</section>
+{% include "advice.html" %}
+<section class="card">
+    <div class="head"><h2>The query</h2>{% if not demo %}<a class="button" href="{{ link }}">Try it in Kibana</a>{% endif %}</div>
+    <p class="note">Written in ES|QL, the query language of Elasticsearch. {% if not demo %}Kibana fills in ?_tstart and ?_tend from its time picker.{% endif %}</p>
+    <pre tabindex="0">{{ rule.query | trim }}</pre>
+</section>
+{% endblock %}

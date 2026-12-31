@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set refresh = true %}
+{% from "macros.html" import when, level %}
+{% block title %}{{ headline }} - HomeSOC{% endblock %}
+{% block content %}
+<h1>{{ headline }}</h1>
+<p class="lead">{{ lead }}</p>
+{% if demo %}<p class="note">Demo with made-up logs</p>{% endif %}
+{% for problem in problems %}<p class="warning">{{ problem }}</p>{% endfor %}
+<p class="warning" id="offline" role="status" hidden>This page can't reach HomeSOC any more. What you see here may be old.</p>
+
+<section class="card">
+    <h2>Log sources</h2>
+    {% if sources %}
+    <ul class="sources">
+        {% for source in sources %}
+        <li><p class="v">{{ source.name }}</p>
+            {% if source.silent %}<p class="unsure">Silent for {{ source.age }}</p>{% else %}<p class="fine">Last log {{ source.age }} ago</p>{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% else %}<p>No logs in the last 7 days. The runbooks in the docs folder explain how to send some.</p>{% endif %}
+</section>
+
+<section class="card">
+    <div class="head"><h2>Last hour</h2><p class="note">Blue: logs with the address of an alert</p></div>
+    <svg class="chart" viewBox="0 0 960 100" preserveAspectRatio="none" role="img" aria-label="Logs per minute in the last hour">
+        <g class="bars">
+        {% for bar in chart.bars %}<g><title>{{ "This minute" if bar.ago == 0 else "%d min ago" | format(bar.ago) }}: {{ bar.logs }} logs{{ ", %d blue" | format(bar.hits) if bar.hits }}</title><rect x="{{ bar.x }}" y="0" width="16" height="100" class="hover"/>
+            {%- if bar.rest %}<rect x="{{ bar.x }}" y="{{ 100 - bar.rest }}" width="11" height="{{ bar.rest }}" rx="2" class="gray"/>{% endif %}
+            {%- if bar.blue %}<rect x="{{ bar.x }}" y="{{ bar.top }}" width="11" height="{{ bar.blue }}" rx="2" class="blue"/>{% endif %}</g>
+        {% endfor %}
+        </g>
+    </svg>
+    <p class="note axis"><span>An hour ago</span><span>Now</span></p>
+    <p class="note">{{ "{:,}".format(chart.logs) }} logs, at most {{ "{:,}".format(chart.most) }} in one minute. {{ "{:,}".format(chart.hits) if chart.hits else "None" }} of them {{ "has" if chart.hits == 1 else "have" }} the address of an alert.</p>
+</section>
+
+<section class="card">
+    <div class="head"><h2>Alerts</h2><p class="note">Last 7 days</p></div>
+    {% if alerts %}
+    <ul class="rules">
+        {% for alert in alerts %}
+        <li>
+            <div>
+                <h3><a href="/alerts/{{ alert.id | urlencode }}">{{ alert.name }}</a>{% if alert.practice %} <span class="tag">Practice</span>{% endif %}</h3>
+                <p>{{ alert.evidence }}</p>
+            </div>
+            <p class="state">{{ level(alert.severity) }}<span class="note">{{ when(alert.checked) }}{{ ", " if alert.techniques }}{{ alert.techniques | join(", ") }}</span></p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}<p>No alerts. That is good news as long as the log sources above still send.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Rules - HomeSOC{% endblock %}
+{% block content %}
+<h1>Rules</h1>
+<p class="lead">Each rule looks for one kind of trouble in the logs, every 30 seconds.</p>
+<section class="card">
+    <ul class="rules">
+        {% for rule in rules %}
+        <li>
+            <div>
+                <h2><a href="/rules/{{ rule.id }}">{{ rule.name }}</a></h2>
+                <p>{{ rule.why }}</p>
+            </div>
+            <p class="state"><span class="v">{{ rule | severity }}</span><span class="note">{{ rule.id }}</span></p>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
